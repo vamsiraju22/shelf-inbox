@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox Shelf</title>
+<style>
+:root{--canvas:#F0EDE6;--dot:#DDD8CC;--paper:#fff;--soft:#F7F5F0;--line:#E2DED4;--ink:#1A1917;--mid:#5C5850;--quiet:#79746A;
+  --violet:#5B21B6;--lilac:#F3F0FF;--lilac-line:#D7CEFB;--red:#A4262C;
+  --serif:"Iowan Old Style","New York",Georgia,serif;--sans:system-ui,-apple-system,"Helvetica Neue",sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:14px/1.5 var(--sans);color:var(--ink);background:var(--canvas);display:grid;grid-template-columns:216px minmax(0,1fr) 400px;overflow:hidden;-webkit-font-smoothing:antialiased}
+body.no-ask{grid-template-columns:216px minmax(0,1fr) 0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+[hidden]{display:none!important}
+
+nav{background:var(--paper);border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.mark{font:italic 700 25px/1 var(--serif);letter-spacing:-.5px;padding:0 10px 18px}
+.mark small{font:500 12px var(--sans);color:var(--quiet);letter-spacing:0;margin-left:5px}
+nav button{display:flex;justify-content:space-between;gap:8px;text-align:left;padding:7px 10px;border-radius:8px;color:var(--mid);width:100%}
+nav button:hover{background:var(--soft)}
+nav button[aria-current=true]{background:var(--ink);color:#fff}
+nav button span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav .n{font-variant-numeric:tabular-nums;opacity:.65}
+nav h2{font-size:12px;font-weight:600;color:var(--quiet);padding:20px 10px 5px}
+nav .end{margin-top:auto;padding-top:16px}
+
+main{overflow-y:auto;background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px}
+.wrap{max-width:1000px;margin:0 auto;padding:28px 32px 80px}
+.head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+h1{font:600 30px/1.15 var(--serif);letter-spacing:-.4px;flex:1;min-width:200px;text-wrap:balance}
+.sub{color:var(--mid);max-width:62ch;margin:-10px 0 22px}
+.pill{background:var(--ink);color:#fff;border-radius:99px;padding:7px 16px;font-weight:500;white-space:nowrap}
+.pill:hover:not(:disabled){background:#3a3833}
+.ghost{background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:6px 14px;white-space:nowrap}
+.ghost:hover:not(:disabled){border-color:#B5B0A3}
+.ghost.on{background:var(--lilac);border-color:var(--lilac-line);color:var(--violet)}
+.status{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:9px 14px;margin-bottom:18px;color:var(--mid)}
+.status.bad{color:var(--red);border-color:#E3BDBD}
+.day{font:600 17px var(--serif);margin:26px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;text-align:left;display:flex;flex-direction:column;gap:7px;transition:border-color .12s,box-shadow .12s}
+.card:hover{border-color:#B5B0A3;box-shadow:0 4px 14px rgba(60,50,30,.08)}
+.card .from{color:var(--violet);font-size:12.5px;font-weight:600}
+.card h3{font:600 17px/1.3 var(--serif);text-wrap:pretty;overflow-wrap:anywhere}
+.card.read h3{color:var(--mid);font-weight:500}
+.card p{color:var(--mid);font-size:13px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.card .meta{color:var(--quiet);font-size:12.5px;margin-top:auto;padding-top:4px}
+.empty{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:32px;max-width:560px}
+.empty h2{font:600 21px var(--serif);margin-bottom:6px}
+.empty p{color:var(--mid);margin-bottom:16px}
+
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:36px clamp(20px,6%,60px) 48px;max-width:780px;margin:0 auto}
+.bar{display:flex;gap:8px;flex-wrap:wrap;max-width:780px;margin:0 auto 14px}
+.bar .gap{flex:1}
+.sheet .from{color:var(--violet);font-weight:600;font-size:13px}
+.sheet h1{font-size:33px;margin:6px 0 8px;overflow-wrap:anywhere}
+.sheet .meta{color:var(--quiet);margin-bottom:24px}
+.points{background:var(--lilac);border:1px solid var(--lilac-line);border-radius:12px;padding:16px 20px;margin-bottom:26px}
+.points ul{padding-left:18px;margin-top:8px}
+.body{font:17.5px/1.65 var(--serif);overflow-wrap:anywhere}
+.body>*+*{margin-top:1em}
+.body h2{font-size:23px;line-height:1.3}.body h3{font-size:19px;line-height:1.35}
+.body ul{padding-left:22px}.body blockquote{color:var(--mid);font-style:italic;padding-left:20px}
+.body a,.md a,.sheet .meta a,.field a{color:var(--violet)}
+.body img{max-width:100%;height:auto;border-radius:8px}.body img:not([src]){display:none}
+.notes{margin-top:36px;border-top:1px solid var(--line);padding-top:20px}
+.notes h2,.sec{font:600 19px var(--serif);margin-bottom:10px}
+.note{background:#FFFDF4;border:1px solid #EAE3C8;border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.note b{display:block}.note p{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mid)}
+.note .foot span,.note .foot button:last-child{white-space:nowrap}
+.note .foot{display:flex;gap:12px;font-size:12.5px;color:var(--quiet);margin-top:6px}
+.link{color:var(--violet);text-decoration:underline;text-underline-offset:2px;padding:0;text-align:left}
+textarea,input[type=text],input[type=password],input[type=email]{width:100%;background:var(--paper);border:1px solid #CFCABD;border-radius:10px;padding:9px 12px;resize:vertical}
+textarea::placeholder,input::placeholder{color:var(--quiet)}
+.row{display:flex;gap:8px;margin-top:8px;align-items:center}.row input{flex:1}
+
+.topic{margin-bottom:22px}
+.list{background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.src{display:flex;gap:12px;padding:11px 16px;align-items:flex-start;cursor:pointer}
+.src+.src{border-top:1px solid var(--line)}
+.src:hover{background:var(--soft)}
+.src input{width:17px;height:17px;margin-top:2px;accent-color:var(--violet);flex:none}
+.src div{min-width:0;flex:1}
+.src b{font-weight:600}.src small{display:block;color:var(--quiet);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.src .n{color:var(--quiet);font-size:12.5px;white-space:nowrap}
+.field{margin-bottom:18px;max-width:560px}.field label{font-weight:600;display:block;margin-bottom:4px}
+.field small{color:var(--mid);display:block;margin-top:5px}.ok{color:#22693B;font-weight:500}
+
+aside{background:var(--paper);border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.no-ask aside{visibility:hidden}
+.ask-head{padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.ask-head div{display:flex;align-items:center;gap:8px}
+.ask-head h2{font:600 19px var(--serif);flex:1}
+.ask-head p{color:var(--mid);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#thread{flex:1;overflow-y:auto;padding:16px 18px}
+.q{background:var(--ink);color:#fff;border-radius:14px 14px 4px 14px;padding:9px 14px;margin:0 0 14px 36px;overflow-wrap:anywhere;white-space:pre-wrap}
+.turn{margin-bottom:28px}
+.chain{list-style:none;padding:0}
+.chain>li{position:relative;padding:0 0 18px 40px}
+.chain>li:last-child{padding-bottom:0}
+.chain>li:not(:last-child)::before{content:"";position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--lilac-line)}
+.chain .num{position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--lilac);border:2px solid var(--lilac-line);color:var(--violet);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.chain .end .num{background:var(--violet);border-color:var(--violet);color:#fff}
+.chain .live .num::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--violet);animation:beat 1.1s infinite alternate}
+.chain .live p{color:var(--mid)}
+.chain .why{padding-top:3px;overflow-wrap:anywhere}
+.chain .new{animation:arrive .3s ease-out}
+.io{border:1px solid var(--line);border-radius:10px;margin-top:8px;background:var(--soft);overflow:hidden}
+.io>div{padding:8px 12px}
+.io>div+div{border-top:1px solid var(--line);background:var(--paper)}
+.io b{display:block;font-size:12px;font-weight:600;color:var(--quiet);margin-bottom:1px}
+.io code,.io pre{font:12px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+.io code{color:var(--violet)}
+.got{color:var(--mid);font-size:13px;overflow-wrap:anywhere}
+.got.err{color:var(--red)}
+.got ul{list-style:none;padding:0}.got li+li{margin-top:4px}
+.got a{color:var(--violet)}.got small{color:var(--quiet);font-size:12px}
+.io summary{color:var(--quiet);font-size:12px;cursor:pointer;margin-top:6px}
+.io pre{padding-top:6px;max-height:240px;overflow:auto;color:var(--mid)}
+@keyframes arrive{from{opacity:0;transform:translateY(6px)}}
+@keyframes beat{to{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.chain .live .num::after,.chain .new{animation:none}.card{transition:none}}
+.md{overflow-wrap:anywhere}.md>*+*{margin-top:.7em}.md ul,.md ol{padding-left:20px}
+.md ul{list-style:disc}
+.md h4{font-size:14.5px}
+.calls{font-size:12.5px;color:var(--quiet);margin-top:10px;display:flex;gap:12px;flex-wrap:wrap}
+.approve{border:1px solid var(--lilac-line);background:var(--lilac);border-radius:12px;padding:14px;margin-bottom:10px}
+.approve p{white-space:pre-wrap;margin:6px 0 12px;overflow-wrap:anywhere;max-height:260px;overflow:auto}
+.try{display:flex;flex-direction:column;gap:8px;margin-top:14px;align-items:flex-start}
+.try button{text-align:left;background:var(--lilac);border:1px solid var(--lilac-line);color:var(--violet);border-radius:12px;padding:7px 12px}
+form.ask{border-top:1px solid var(--line);padding:12px 18px 16px}
+form.ask textarea{resize:none;height:68px}
+select{background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:6px 10px;min-width:0;flex:1}
+@media (max-width:1100px){body{grid-template-columns:180px minmax(0,1fr) 340px}.wrap{padding:24px 20px 60px}}
+</style>
+</head>
+<body>
+<nav aria-label="Main" id="nav"></nav>
+<main id="main" tabindex="-1"></main>
+<aside aria-label="Ask">
+  <div class="ask-head">
+    <div><h2>Ask</h2><button class="ghost" id="newChat">New chat</button></div>
+    <p id="about"></p>
+  </div>
+  <div id="thread" aria-live="polite"></div>
+  <form class="ask" id="askForm">
+    <textarea id="question" aria-label="Your question"></textarea>
+    <div class="row"><select id="model" aria-label="Model"></select><button class="pill" id="send">Ask</button></div>
+  </form>
+</aside>
+
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+const S = {view: "today", source: null, article: null, chat: null, run: null, status: null, busy: false, keys: {}, models: [], sources: []};
+
+/* Build elements with text, never with HTML strings, so mail content can't inject anything. */
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k in el && k !== "list") el[k] = v;
+    else if (v !== null && v !== false) el.setAttribute(k, v);
+  }
+  el.append(...children.flat().filter(c => c !== null && c !== undefined && c !== false));
+  return el;
+}
+
+async function api(path, body, method) {
+  const r = await fetch("/api/" + path, {method: method || (body ? "POST" : "GET"),
+    headers: {"X-Token": TOKEN, "Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  if (!r.ok) {
+    const problem = await r.json().catch(() => ({}));
+    throw new Error(typeof problem.detail === "string" ? problem.detail : "That did not work. Try again.");
+  }
+  return r;
+}
+const get = async (path, body, method) => (await api(path, body, method)).json();
+
+async function follow(path, body, onEvent) {          /* one JSON event per line, as they happen */
+  const reader = (await api(path, body || {})).body.getReader(), decoder = new TextDecoder();
+  let rest = "";
+  for (;;) {
+    const {value, done} = await reader.read();
+    rest += decoder.decode(value || new Uint8Array(), {stream: !done});
+    const lines = rest.split("\n");
+    rest = lines.pop();
+    for (const line of lines) if (line) onEvent(JSON.parse(line));
+    if (done) return;
+  }
+}
+
+const day = iso => {
+  const d = new Date(iso), start = x => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const ago = Math.round((start(new Date()) - start(d)) / 864e5);
+  return ago <= 0 ? "Today" : ago === 1 ? "Yesterday" : d.toLocaleDateString(undefined, {weekday: "long", day: "numeric", month: "long"});
+};
+const shortDate = iso => new Date(iso).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"});
+const mailReady = () => S.keys.GMAIL_ADDRESS && S.keys.GMAIL_APP_PASSWORD;
+const llmReady = () => S.models.some(m => m.ready);
+const ticked = () => S.sources.filter(s => s.selected);
+
+/* ---------- navigation ---------- */
+function drawNav() {
+  const item = (label, count, on, go) => h("button", {"aria-current": String(on), onclick: go},
+    h("span", {}, label), count ? h("span", {className: "n"}, String(count)) : null);
+  const at = v => S.view === v && !S.source && !S.article;
+  $("nav").replaceChildren(
+    h("div", {className: "mark"}, "shelf.", h("small", {}, "inbox")),
+    item("Latest", 0, at("today"), () => go("today")),
+    item("Saved", 0, at("saved"), () => go("saved")),
+    item("Subscriptions", ticked().length, at("subscriptions"), () => go("subscriptions")),
+    ticked().length ? h("h2", {}, "Reading") : "",
+    ...ticked().map(s => item(s.name, s.articles, S.source === s.id && !S.article, () => go("today", s.id))),
+    h("div", {className: "end"}, item(document.body.classList.contains("no-ask") ? "Show Ask" : "Hide Ask", 0, false, () => {
+      document.body.classList.toggle("no-ask"); drawNav(); }),
+      item("Setup", 0, at("setup"), () => go("setup"))));
+}
+
+async function refreshState() {
+  Object.assign(S, await get("state"));
+  const chosen = $("model").value;
+  $("model").replaceChildren(...S.models.map(m => h("option", {value: m.id, disabled: !m.ready}, m.label + (m.ready ? "" : " (needs a key)"))));
+  const pick = S.models.find(m => m.id === chosen && m.ready) || S.models.find(m => m.ready) || S.models[0];
+  if (pick) $("model").value = pick.id;
+  drawNav();
+}
+
+async function go(view, source = null) {
+  const hadArticle = S.article;
+  Object.assign(S, {view, source, article: null, status: S.busy ? S.status : null});
+  if (hadArticle && !S.run) await loadChat();
+  await draw();
+  $("main").scrollTop = 0;
+}
+
+let drawing = 0;
+async function draw() {
+  drawNav();
+  const turn = ++drawing;
+  const page = await ({today: latestPage, saved: savedPage, subscriptions: subscriptionsPage, setup: setupPage}[S.view])();
+  if (turn !== drawing || S.article) return;          /* the user moved on while this loaded */
+  $("main").replaceChildren(h("div", {className: "wrap"}, page));
+}
+
+function statusLine() {
+  return S.status ? h("div", {className: "status" + (S.status.bad ? " bad" : ""), role: "status"}, S.status.text) : null;
+}
+function say(text, bad = false) {
+  S.status = text ? {text, bad} : null;
+  const old = document.querySelector("main .status"), line = statusLine();
+  if (old && line) old.replaceWith(line);
+  else if (old) old.remove();
+  else if (line && !S.article) document.querySelector("main .head")?.after(line);
+}
+
+/* ---------- latest and saved ---------- */
+function card(a) {
+  return h("button", {className: "card" + (a.opened ? " read" : ""), onclick: () => openArticle(a.id)},
+    h("span", {className: "from"}, a.source), h("h3", {}, a.title), h("p", {}, a.excerpt),
+    h("span", {className: "meta"}, (a.is_links ? "Headlines and links" : `${a.minutes} min read`) + (a.saved ? " · Saved" : "")));
+}
+
+async function latestPage() {
+  const source = S.sources.find(s => s.id === S.source);
+  const head = h("div", {className: "head"}, h("h1", {}, source ? source.name : "Latest"),
+    h("button", {className: "pill", disabled: S.busy || !ticked().length, onclick: fetchNew}, "Refresh"));
+  if (!mailReady() && !ticked().length) return [head, statusLine(), blank("Connect your Gmail to begin",
+    "Inbox Shelf reads your newsletters from Gmail. It can't send, delete or change any mail.", "Go to Setup", () => go("setup"))];
+  if (!ticked().length) return [head, statusLine(), blank("Choose what you want to read",
+    "Find the newsletters in your mail and tick the ones you want here.", "Choose newsletters", () => go("subscriptions"))];
+  const list = await get("articles" + (S.source ? "?source=" + S.source : ""));
+  if (!list.length) return [head, statusLine(), blank("Nothing here yet", "Refresh to collect the latest from your newsletters.", null)];
+  const groups = new Map();
+  for (const a of list) { const d = day(a.date); groups.set(d, [...(groups.get(d) || []), a]); }
+  return [head, statusLine(), ...[...groups].flatMap(([d, items]) =>
+    [h("h2", {className: "day"}, d), h("div", {className: "grid"}, items.map(card))])];
+}
+
+function blank(title, text, action, onclick) {
+  return h("div", {className: "empty"}, h("h2", {}, title), h("p", {}, text), action ? h("button", {className: "pill", onclick}, action) : null);
+}
+
+async function savedPage() {
+  const [list, notes] = await Promise.all([get("articles?saved=true"), get("notes")]);
+  const title = h("input", {type: "text", placeholder: "Title (optional)", "aria-label": "Title"});
+  const text = h("textarea", {rows: 3, placeholder: "An idea or a note", "aria-label": "Note"});
+  const find = h("input", {type: "text", placeholder: "Search saved articles and notes", "aria-label": "Search"});
+  const results = h("div");
+  const show = () => {
+    const q = find.value.trim().toLowerCase(), has = (...t) => t.join(" ").toLowerCase().includes(q);
+    const a = list.filter(x => has(x.title, x.source, x.excerpt)), n = notes.filter(x => has(x.title, x.text, x.article_title || ""));
+    results.replaceChildren(h("h2", {className: "day"}, "Articles"),
+      a.length ? h("div", {className: "grid"}, a.map(card)) : h("p", {className: "sub", style: "margin:0"}, q ? "No saved article matches." : "Press Save on an article to keep it here."),
+      h("h2", {className: "day"}, "Notes and ideas"),
+      ...(n.length ? n.map(x => noteCard(x, draw)) : [h("p", {className: "sub", style: "margin:0"}, q ? "No note matches." : "Your notes will appear here.")]));
+  };
+  find.addEventListener("input", show); show();
+  return [h("div", {className: "head"}, h("h1", {}, "Saved")), statusLine(), find, results,
+    h("h2", {className: "day"}, "New idea"), title, h("div", {className: "row"}), text,
+    h("div", {className: "row"}, h("button", {className: "pill", onclick: async () => {
+      try { await get("notes", {title: title.value, text: text.value}); say(""); draw(); } catch (e) { say(e.message, true); } }}, "Save note"))];
+}
+
+function noteCard(n, after) {
+  const remove = h("button", {className: "link", onclick: async () => {
+    if (remove.textContent === "Delete") { remove.textContent = "Delete for good?"; return; }
+    await get("notes/" + n.id, null, "DELETE"); after(); }}, "Delete");
+  return h("div", {className: "note"}, h("b", {}, n.title), n.text !== n.title ? h("p", {}, n.text) : null,
+    h("div", {className: "foot"}, h("span", {}, shortDate(n.created)),
+      n.article_title && !S.article ? h("button", {className: "link", onclick: () => openArticle(n.article_id)}, n.article_title) : null, remove));
+}
+
+async function fetchNew() {
+  if (S.busy) return;
+  S.busy = true;
+  if (!S.article) await draw();
+  let last = null; const notices = [];
+  try {
+    await follow("fetch", null, e => {
+      if (e.type === "progress") say(e.text + "…");
+      if (e.type === "notice") notices.push(e.text);
+      if (e.type === "error") last = {text: e.message, bad: true};
+      if (e.type === "done") last = {text: e.new ? `${e.new} new article${e.new > 1 ? "s" : ""}` : "You're up to date", bad: false};
+    });
+  } catch (e) { last = {text: e.message, bad: true}; }
+  S.busy = false;
+  if (last) say([last.text, ...notices].join(". "), last.bad || notices.length > 0);
+  await refreshState();
+  if (!S.article) draw();
+}
+
+/* ---------- subscriptions ---------- */
+async function subscriptionsPage() {
+  const url = h("input", {type: "text", placeholder: "Blog address or RSS link", "aria-label": "Blog address or RSS link"});
+  const add = h("button", {className: "ghost", onclick: async () => {
+    add.disabled = true;
+    try { const f = await get("feeds", {url: url.value}); say(`Added ${f.name}`); await refreshState(); await draw(); fetchNew(); }
+    catch (e) { say(e.message, true); }
+    add.disabled = false;
+  }}, "Add blog");
+  const box = s => {
+    const tick = h("input", {type: "checkbox", checked: !!s.selected, onchange: async () => {
+      s.selected = tick.checked ? 1 : 0; S.dirty = S.dirty || tick.checked; drawNav();
+      count.textContent = label(); done.disabled = !ticked().length;
+      try { await get("sources/" + s.id, {selected: tick.checked}); } catch (e) { say(e.message, true); } }});
+    return h("label", {className: "src"}, tick, h("div", {}, h("b", {}, s.name),
+      h("small", {}, s.kind === "feed" ? s.address : s.subjects.join(" · "))),
+      s.mails ? h("span", {className: "n"}, `${s.mails} mail${s.mails > 1 ? "s" : ""}`) : null);
+  };
+  const label = () => `${ticked().length} chosen`;
+  const count = h("span", {className: "sub", style: "margin:0"}, label());
+  const done = h("button", {className: "pill", disabled: !ticked().length, onclick: async () => { await go("today"); fetchNew(); }}, "Read these");
+  const group = (title, list) => list.length ? h("section", {className: "topic"}, h("h2", {className: "sec"}, title), h("div", {className: "list"}, list.map(box))) : null;
+  const reading = S.sources.filter(s => s.verdict === "reading"), topics = [...new Set(reading.map(s => s.topic))];
+  const offers = S.sources.filter(s => s.verdict === "offer"), unsorted = S.sources.filter(s => s.verdict === "unsorted");
+  return [h("div", {className: "head"}, h("h1", {}, "Subscriptions"), count,
+      h("button", {className: "ghost", disabled: S.busy || !mailReady(), onclick: discover}, S.sources.some(s => s.kind === "mail") ? "Look again" : "Find newsletters"), done),
+    statusLine(),
+    mailReady() ? (S.sources.some(s => s.kind === "mail") ? null : h("p", {className: "sub", style: "margin-top:0"}, "This checks the last 60 days of mail headers and lists everyone who sends you newsletters. It can take a minute or two."))
+      : h("p", {className: "sub", style: "margin-top:0"}, "Connect Gmail on the Setup screen to find newsletters. Blogs work without it."),
+    ...topics.map(t => group(t, reading.filter(s => s.topic === t))), group("Not sorted yet", unsorted),
+    h("section", {className: "topic"}, h("h2", {className: "sec"}, "Add a blog"), h("div", {className: "row"}, url, add)),
+    offers.length ? h("details", {}, h("summary", {className: "sec", style: "cursor:pointer"}, `Shops, banks and offers (${offers.length})`), h("div", {className: "list"}, offers.map(box))) : null];
+}
+
+async function discover() {
+  S.busy = true; await draw();
+  let last = null, notice = "";
+  try {
+    await follow("discover", null, e => {
+      if (e.type === "progress") say(e.text + "…");
+      if (e.type === "notice") notice = e.text;
+      if (e.type === "error") last = {text: e.message, bad: true};
+      if (e.type === "done") last = {text: `Found ${e.found} senders. Tick what you want to read. ${notice}`, bad: !!notice};
+    });
+  } catch (e) { last = {text: e.message, bad: true}; }
+  S.busy = false; S.status = last;
+  await refreshState(); if (!S.article) draw();
+}
+
+/* ---------- setup ---------- */
+async function setupPage() {
+  const fields = [
+    ["GMAIL_ADDRESS", "Gmail address", "email", "The mailbox your newsletters arrive in."],
+    ["GMAIL_APP_PASSWORD", "Gmail app password", "password", "Not your normal password. Turn on 2-Step Verification, then create one at ", "https://myaccount.google.com/apppasswords"],
+    ["GEMINI_API_KEY", "Gemini key", "password", "Free to create. Get one at ", "https://aistudio.google.com/apikey"],
+    ["TAVILY_API_KEY", "Tavily key", "password", "Lets the agent search the web. Free, no card, at ", "https://app.tavily.com"],
+    ["ANTHROPIC_API_KEY", "Claude key (optional)", "password", "A second model to compare with Gemini. Get one at ", "https://platform.claude.com"]];
+  const inputs = {};
+  return [h("div", {className: "head"}, h("h1", {}, "Setup")), statusLine(),
+    h("p", {className: "sub", style: "margin-top:0"}, "These stay in a private file on this Mac. Mail is opened read-only."),
+    h("form", {onsubmit: async e => {
+      e.preventDefault();
+      try {
+        await get("setup", {values: Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value]))});
+        await refreshState(); if (mailReady() && !S.sources.length) return go("subscriptions");
+        S.status = {text: "Saved"}; draw();
+      } catch (x) { say(x.message, true); } }},
+      fields.map(([key, name, type, help, link]) => h("div", {className: "field"},
+        h("label", {htmlFor: key}, name, S.keys[key] ? h("span", {className: "ok"}, "  Saved") : ""),
+        inputs[key] = h("input", {type, id: key, autocomplete: "off", placeholder: S.keys[key] ? "Leave empty to keep the saved one" : ""}),
+        h("small", {}, help, link ? h("a", {href: link, target: "_blank", rel: "noreferrer"}, link.replace("https://", "")) : ""))),
+      h("button", {className: "pill"}, "Save"))];
+}
+
+/* ---------- reader ---------- */
+async function openArticle(id) {
+  let a;
+  try { a = await get("articles/" + id); } catch (e) { return say(e.message, true); }
+  S.article = a; drawing++;
+  if (!S.run) { S.chat = a.chat; drawChat(); }
+  drawNav(); drawArticle(); $("main").scrollTop = 0; $("main").focus();
+}
+
+function drawArticle() {
+  const a = S.article;
+  const save = h("button", {className: "ghost" + (a.saved ? " on" : ""), "aria-pressed": String(!!a.saved), onclick: async () => {
+    a.saved = a.saved ? 0 : 1; await get(`articles/${a.id}/save`, {saved: !!a.saved}); drawArticle(); }}, a.saved ? "Saved" : "Save");
+  const body = h("div", {className: "body"});
+  body.innerHTML = a.html;                             /* cleaned by clean.py: only text, links, lists, images */
+  const pictures = body.querySelectorAll("img[data-src]");
+  const images = h("button", {className: "ghost", onclick: () => { a.images = true; drawArticle(); }}, "Show images");
+  if (a.images) pictures.forEach(i => { i.src = i.dataset.src; });
+  const points = h("button", {className: "ghost", disabled: !llmReady(), onclick: async () => {
+    points.disabled = true; points.textContent = "Reading…";
+    try { a.key_points = await get(`articles/${a.id}/keypoints`, {model: $("model").value}); if (S.article === a) drawArticle(); }
+    catch (e) { points.textContent = "Key points"; points.disabled = false; problem.textContent = e.message; problem.hidden = false; } }}, "Key points");
+  const problem = h("div", {className: "status bad", hidden: true, style: "max-width:780px;margin:0 auto 14px"});
+  const text = h("textarea", {rows: 3, placeholder: "Your note or idea about this article", "aria-label": "New note"});
+  $("main").replaceChildren(h("div", {className: "wrap"},
+    h("div", {className: "bar"}, h("button", {className: "ghost", onclick: () => go(S.view, S.source)}, "Back"), h("span", {className: "gap"}),
+      a.key_points ? null : points, pictures.length && !a.images ? images : null,
+      h("button", {className: "ghost", onclick: () => { text.focus(); }}, "Add note"), save), problem,
+    h("article", {className: "sheet"}, h("div", {className: "from"}, a.source), h("h1", {}, a.title),
+      h("p", {className: "meta"}, `${shortDate(a.date)} · ${a.is_links ? "Headlines and links" : a.minutes + " min read"}`,
+        a.url ? [" · ", h("a", {href: a.url, target: "_blank", rel: "noreferrer"}, "Original")] : ""),
+      a.key_points ? h("div", {className: "points"}, a.key_points.summary, h("ul", {}, a.key_points.points.map(p => h("li", {}, p)))) : null,
+      body,
+      h("div", {className: "notes"}, h("h2", {}, "Notes"), a.notes.map(n => noteCard(n, reloadNotes)), text,
+        h("div", {className: "row"}, h("button", {className: "pill", onclick: async () => {
+          if (!text.value.trim()) return text.focus();
+          await get("notes", {text: text.value, article_id: a.id}); reloadNotes(); }}, "Save note"))))));
+}
+async function reloadNotes() {
+  const a = S.article; if (!a) return;
+  a.notes = (await get("notes")).filter(n => n.article_id === a.id);
+  const top = $("main").scrollTop; drawArticle(); $("main").scrollTop = top;
+}
+
+/* ---------- ask ---------- */
+function markdown(text) {                              /* a small, safe subset: bold, italics, code, links, lists, headings */
+  const inline = (line, into) => {
+    const rule = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*(.+?)\*\*|`([^`]+)`|\*([^*\s][^*]*)\*|(https?:\/\/[^\s<>()]+[^\s<>().,;:])/g;
+    let at = 0, m;
+    while ((m = rule.exec(line))) {
+      into.append(line.slice(at, m.index)); at = rule.lastIndex;
+      if (m[1]) into.append(h("a", {href: m[2], target: "_blank", rel: "noreferrer"}, m[1]));
+      else if (m[3]) { const b = h("strong"); inline(m[3], b); into.append(b); }
+      else if (m[4]) into.append(h("code", {}, m[4]));
+      else if (m[5]) into.append(h("em", {}, m[5]));
+      else into.append(h("a", {href: m[6], target: "_blank", rel: "noreferrer"}, m[6]));
+    }
+    into.append(line.slice(at)); return into;
+  };
+  const out = h("div", {className: "md"}); let list = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim(), item = line.match(/^(?:([-*•])|(\d+)[.)])\s+(.*)/), head = line.match(/^#{1,6}\s+(.*)/);
+    if (item) {
+      const kind = item[1] ? "UL" : "OL";
+      if (!list || list.tagName !== kind) { list = h(kind); if (item[2]) list.start = +item[2]; out.append(list); }
+      list.append(inline(item[3], h("li")));
+    } else if (line) { list = null; out.append(inline(head ? head[1] : line, h(head ? "h4" : "p"))); }
+  }
+  return out;
+}
+
+const host = url => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function outcome(r) {                                  /* what a tool returned, in a form people can read */
+  if (r.error) return h("div", {className: "got err"}, r.error);
+  const list = (title, items, row) => h("div", {className: "got"}, title,
+    h("ul", {}, items.slice(0, 3).map(i => h("li", {}, row(i)))), items.length > 3 ? h("small", {}, `and ${items.length - 3} more`) : null);
+  if (r.articles) return list(`Found ${plural(r.articles.length, "article")}`, r.articles, a => [a.title, " ", h("small", {}, `${a.source}, ${shortDate(a.date)}`)]);
+  if (r.results) return list(`Found ${plural(r.results.length, "web page")}`, r.results, w =>
+    [/^https?:/i.test(w.url) ? h("a", {href: w.url, target: "_blank", rel: "noreferrer"}, w.title || w.url) : w.title, " ", h("small", {}, host(w.url))]);
+  if (r.notes) return list(`Found ${plural(r.notes.length, "note")}`, r.notes, n => n.title);
+  if (r.saved) return h("div", {className: "got"}, "Note saved");
+  const text = (r.text || "").replace(/\s+/g, " ");
+  return h("div", {className: "got"}, `Read "${r.title || r.url}" `, h("small", {}, r.source || host(r.url || "")),
+    text ? h("p", {}, text.length > 170 ? text.slice(0, 170) + "…" : text) : null);
+}
+
+function stepLink(s) {                                 /* one link of the chain: why, the tool call, its result */
+  const args = Object.entries(s.arguments || {}).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", ");
+  const fresh = s.live && !s.shown; s.shown = true;
+  return h("li", {className: fresh ? "new" : ""}, h("span", {className: "num"}, String(s.call)),
+    h("p", {className: "why"}, s.reason || "Next step"),
+    s.tool ? h("div", {className: "io"},
+      h("div", {}, h("b", {}, "Tool call"), h("code", {}, `${s.tool}(${args.length > 220 ? args.slice(0, 220) + "…" : args})`)),
+      s.result ? h("div", {}, h("b", {}, "Result"), outcome(s.result),
+        h("details", {open: !!s.open, ontoggle: e => { s.open = e.target.open; }}, h("summary", {}, "Full result"),
+          h("pre", {}, JSON.stringify(s.result, null, 2)))) : null) : null);
+}
+
+function turnView(t) {
+  const model = (S.models.find(m => m.id === t.model) || {}).label || t.model;
+  const approve = t.approve && h("div", {className: "approve"}, h("b", {}, "Save this note?"), h("p", {}, `${t.approve.title}\n\n${t.approve.text}`),
+    h("div", {className: "row"}, h("button", {className: "pill", onclick: () => decide(t, true)}, "Save note"),
+      h("button", {className: "ghost", onclick: () => decide(t, false)}, "Don't save")));
+  return h("div", {className: "turn"}, h("div", {className: "q"}, t.question),
+    h("ol", {className: "chain", "aria-label": "Reasoning chain"}, t.steps.map(stepLink),
+      t.busy ? h("li", {className: "live"}, h("span", {className: "num"}), approve || h("p", {className: "why"}, t.busy)) : null,
+      t.answer ? h("li", {className: "end"}, h("span", {className: "num"}, String(t.calls)), h("div", {className: "why"}, markdown(t.answer)),
+        h("div", {className: "calls"}, h("span", {}, `LLM calls: ${t.calls}`), h("span", {}, model),
+          h("button", {className: "link", onclick: async e => {
+            await get("notes", {title: t.question.slice(0, 80), text: t.answer, article_id: S.chatArticle || null});
+            e.target.textContent = "Saved to notes"; e.target.disabled = true; if (S.article) reloadNotes(); }}, "Save answer as note"))) : null),
+    t.error ? h("div", {className: "status bad"}, t.error) : null);
+}
+
+function drawChat() {
+  const a = S.article; S.chatArticle = S.run ? S.chatArticle : a ? a.id : null;
+  if (!S.run) $("about").textContent = a ? a.title : "All your newsletters, notes and the web";
+  $("question").placeholder = a ? "Ask about this article" : "Ask across your newsletters";
+  $("send").textContent = S.run ? "Stop" : "Ask";
+  $("newChat").disabled = !!S.run || !S.chat;
+  const turns = S.chat ? S.chat.view : [];
+  const ideas = a ? ["What are others reporting about this, and do they agree?", "What has happened since this was published?", "How does this connect to my notes?"]
+    : ["What did my newsletters say about AI this week?", "Which stories did more than one newsletter cover?"];
+  const box = $("thread"), was = box.scrollTop;        /* follow new steps, unless the user scrolled up to read */
+  const stick = !S.run || S.run === "starting" || box.scrollHeight - was - box.clientHeight < 80;
+  box.replaceChildren(...(turns.length ? turns.map(turnView) : [h("p", {style: "color:var(--mid)"},
+      llmReady() ? "The agent reads your articles and notes, checks the web, and shows every step it takes." : "Add a Gemini or Claude key on the Setup screen to ask questions."),
+    llmReady() ? h("div", {className: "try"}, ideas.map(i => h("button", {onclick: () => ask(i)}, i))) : ""]));
+  box.scrollTop = stick ? box.scrollHeight : was;
+}
+
+async function loadChat() { S.chat = await get("chat"); drawChat(); }
+
+async function decide(turn, yes) { turn.approve = null; turn.busy = yes ? "Saving the note" : "Finishing"; drawChat(); await get(`runs/${S.run}/approve`, {yes}); }
+
+async function ask(question) {
+  if (S.run || !question.trim()) return;
+  if (!llmReady()) return go("setup");
+  const chat = S.chat = S.chat || {id: null, view: []}, turn = {question: question.trim(), steps: [], answer: "", calls: 0, model: $("model").value, busy: "Thinking"};
+  const article = S.article;
+  chat.view.push(turn); S.run = "starting"; $("question").value = ""; S.chatArticle = article ? article.id : null;
+  $("about").textContent = article ? article.title : "All your newsletters, notes and the web";
+  drawChat();
+  try {
+    await follow("ask", {question: turn.question, article_id: article ? article.id : null, chat_id: chat.id, model: turn.model}, e => {
+      if (e.type === "start") { S.run = e.run_id; chat.id = e.chat_id; }
+      if (e.type === "thinking") turn.busy = `${e.call > 1 ? "Deciding the next step" : "Thinking"} (LLM call ${e.call})`;
+      if (e.type === "waiting") turn.busy = `The model is busy. Trying again in ${e.seconds} seconds`;
+      if (e.type === "retry") turn.steps.push({call: e.call, reason: e.reason, live: true});
+      if (e.type === "step") { turn.steps.push({...e, live: true}); turn.busy = "Running " + e.tool; }
+      if (e.type === "result") turn.steps[turn.steps.length - 1].result = e.result;
+      if (e.type === "approve") turn.approve = e;
+      if (e.type === "answer") Object.assign(turn, {answer: e.answer, calls: e.calls, approve: null});
+      if (e.type === "error") Object.assign(turn, {error: e.message, approve: null});
+      drawChat();
+    });
+  } catch (e) { turn.error = e.message; }
+  turn.busy = ""; S.run = null;
+  const now = S.article ? S.article.id : null;         /* the user may have opened something else meanwhile */
+  if (now === (article ? article.id : null)) { drawChat(); if (S.article && turn.steps.some(s => s.result && s.result.saved)) reloadNotes(); }
+  else if (S.article) { S.chat = S.article.chat; drawChat(); }
+  else loadChat();
+}
+
+$("askForm").addEventListener("submit", e => {
+  e.preventDefault();
+  if (S.run) { if (S.run !== "starting") get(`runs/${S.run}/stop`, {}); } else ask($("question").value);
+});
+$("question").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!S.run) ask($("question").value); } });
+$("newChat").addEventListener("click", () => { S.chat = null; drawChat(); $("question").focus(); });
+
+(async () => {
+  await refreshState(); await loadChat(); await draw();
+  if (ticked().length && (mailReady() || ticked().some(s => s.kind === "feed"))) fetchNew();
+})();
+</script>
+</body>
+</html>

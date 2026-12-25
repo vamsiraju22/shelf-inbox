@@ -1,0 +1,20 @@
+# Private: passwords, API keys and personal data never go to GitHub
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials*.json
+token*.json
+data/
+*.db
+logs/private/
+
+# Large local files: screen recordings, voice sample, finished video
+videos/
+output/
+
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
